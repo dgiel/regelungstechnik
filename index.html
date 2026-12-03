@@ -214,7 +214,14 @@
           </label>
         </div>
 
-        <button id="btn-csv" type="button" class="mt-4 w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition cursor-pointer">
+        <button id="btn-restart-sidebar" type="button" class="mt-4 w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 3l14 9-14 9V3z" />
+          </svg>
+          <span>Simulation (neu) starten</span>
+        </button>
+
+        <button id="btn-csv" type="button" class="mt-2.5 w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition cursor-pointer">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
           </svg>
@@ -245,16 +252,37 @@
 
       <!-- 2. Interaktives Zeitbereichs-Diagramm -->
       <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Sprungantwort im Zeitbereich</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Sprungantwort im Zeitbereich</h2>
+            <button id="btn-restart" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 3l14 9-14 9V3z" />
+              </svg>
+              <span>(Neu) starten</span>
+            </button>
+            <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer select-none">
+              <input id="chk-autoupdate" type="checkbox" checked class="rounded text-blue-600 focus:ring-blue-500" />
+              <span>Auto-Update</span>
+            </label>
+          </div>
           <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600">
             <span class="inline-flex items-center gap-1.5"><span class="w-3 h-1 bg-blue-600 rounded"></span>Ausgang y(t)</span>
             <span id="legend-in" class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 border-t-2 border-dashed border-slate-400"></span>Eingang</span>
             <span id="legend-u" class="hidden inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-purple-500"></span>Stellgröße u(t)</span>
             <span id="legend-steady" class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 border-t-2 border-dashed border-emerald-600"></span>Beharrung y<sub>∞</sub></span>
-            <span id="legend-tol" class="inline-flex items-center gap-1.5"><span class="w-3 h-2.5 bg-teal-500/20 border-y border-dashed border-teal-600 rounded-xs"></span>Toleranzband / T<sub>an</sub></span>
+            <span id="legend-tol" class="inline-flex items-center gap-1.5"><span class="w-3 h-2.5 bg-teal-500/20 border-y border-dashed border-teal-600 rounded-sm"></span>Toleranzband / T<sub>an</sub></span>
             <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-rose-500"></span>Wendetangente</span>
           </div>
+        </div>
+
+        <!-- Status- & Wertebereichszeile -->
+        <div id="sim-status-bar" class="mb-2.5 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-600">
+          <div class="flex items-center gap-2">
+            <span id="sim-status-dot" class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+            <span id="sim-status-text" class="font-sans font-medium text-slate-700">Bereit</span>
+          </div>
+          <div id="sim-range-text" class="text-slate-600">y(t) ∈ [– … –]</div>
         </div>
 
         <div id="canvas-wrapper" class="canvas-container bg-white rounded-lg border border-slate-100 select-none">
@@ -310,7 +338,7 @@
   </footer>
 
   <!-- Theorie & Formeln Modal -->
-  <div id="theory-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+  <div id="theory-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
     <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
         <h3 class="text-base font-bold text-slate-900">Theorie &amp; Mathematische Grundlagen</h3>
@@ -405,6 +433,11 @@
       let state = defaultState();
       let lastSimResult = null;
       let hoverIndex = -1;
+      let autoUpdate = true;
+      let isDirty = false;
+      let runCount = 0;
+      let animFrameId = null;
+      let animProgress = 1;
 
       // =========================================================================
       // 2. DETERMINISTISCHER PRNG (MULBERRY32) FÜR GEHEIMNIS-STRECKE
@@ -553,7 +586,7 @@
               value: p[spec.key],
               onChange: (val) => {
                 p[spec.key] = val;
-                runAndRender();
+                handleParamChange();
               },
             })
           );
@@ -583,7 +616,7 @@
               onChange: (val) => {
                 state.pid[spec.key] = Math.max(0, val);
                 updatePidBadge();
-                runAndRender();
+                handleParamChange();
               },
             })
           );
@@ -615,7 +648,7 @@
             value: state.sim.stepAmp,
             onChange: (val) => {
               state.sim.stepAmp = val;
-              runAndRender();
+              handleParamChange();
             },
           })
         );
@@ -631,7 +664,7 @@
             value: state.sim.Tsim,
             onChange: (val) => {
               state.sim.Tsim = Math.max(1, val);
-              runAndRender();
+              handleParamChange();
             },
           })
         );
@@ -647,7 +680,7 @@
             value: state.sim.tolerancePct,
             onChange: (val) => {
               state.sim.tolerancePct = Math.max(0.1, Math.min(50, val));
-              runAndRender();
+              handleParamChange();
             },
           })
         );
@@ -1084,6 +1117,7 @@
           tolHigh: null,
           tolRefNote: '',
           tAn: null,
+          yAn: null,
           tAnNote: '',
           hasInflection: false,
           tW: null,
@@ -1094,7 +1128,25 @@
           Tg: null,
           tGEnd: null,
           notSettled: false,
+          yMinVal: null,
+          yMaxVal: null,
         };
+
+        // Tatsächlichen Wertebereich von y(t) für Statusanzeige erfassen
+        if (yArr.length > 0) {
+          let lo = Infinity;
+          let hi = -Infinity;
+          for (let i = 0; i < yArr.length; i++) {
+            if (Number.isFinite(yArr[i])) {
+              if (yArr[i] < lo) lo = yArr[i];
+              if (yArr[i] > hi) hi = yArr[i];
+            }
+          }
+          if (Number.isFinite(lo) && Number.isFinite(hi)) {
+            res.yMinVal = lo;
+            res.yMaxVal = hi;
+          }
+        }
 
         if (unstable || tArr.length < 5) {
           res.steadyNote = 'System instabil (divergent)';
@@ -1292,10 +1344,10 @@
             const t0 = tArr[i - 1];
             const t1 = tArr[i];
             const dy = y1 - y0;
-            if (Math.abs(dy) < 1e-15) return t1;
+            if (Math.abs(dy) < 1e-15) return { t: t1, y: y1 };
             const bound = y0 < res.tolLow ? res.tolLow : res.tolHigh;
             const frac = Math.min(1, Math.max(0, (bound - y0) / dy));
-            return t0 + frac * (t1 - t0);
+            return { t: t0 + frac * (t1 - t0), y: bound };
           };
 
           if (mode === 'closed_z') {
@@ -1311,6 +1363,7 @@
               }
               if (exitIdx === -1) {
                 res.tAn = 0;
+                res.yAn = yArr[0];
                 res.tAnNote = 'Verlässt Toleranzband nicht';
               } else {
                 startIdx = exitIdx;
@@ -1322,7 +1375,9 @@
                   (yArr[i - 1] < res.tolLow && yArr[i] > res.tolHigh) ||
                   (yArr[i - 1] > res.tolHigh && yArr[i] < res.tolLow);
                 if (inBand(yArr[i]) || crossedThrough) {
-                  res.tAn = interpEntry(i);
+                  const entry = interpEntry(i);
+                  res.tAn = entry.t;
+                  res.yAn = entry.y;
                   res.tAnNote = 'Wiedereintritt ins Toleranzband';
                   break;
                 }
@@ -1339,7 +1394,9 @@
                   (yArr[i - 1] < res.tolLow && yArr[i] > res.tolHigh) ||
                   (yArr[i - 1] > res.tolHigh && yArr[i] < res.tolLow);
                 if (inBand(yArr[i]) || crossedThrough) {
-                  res.tAn = interpEntry(i);
+                  const entry = interpEntry(i);
+                  res.tAn = entry.t;
+                  res.yAn = entry.y;
                   res.tAnNote = 'Erstmaliger Eintritt ins Band';
                   break;
                 }
@@ -1352,6 +1409,7 @@
             // Standardfall: Führungssprung oder Einzelblock
             if (inBand(yArr[0])) {
               res.tAn = 0;
+              res.yAn = yArr[0];
               res.tAnNote = 'Sofort im Band (t = 0⁺)';
             } else {
               for (let i = 1; i < yArr.length; i++) {
@@ -1359,7 +1417,9 @@
                   (yArr[i - 1] < res.tolLow && yArr[i] > res.tolHigh) ||
                   (yArr[i - 1] > res.tolHigh && yArr[i] < res.tolLow);
                 if (inBand(yArr[i]) || crossedThrough) {
-                  res.tAn = interpEntry(i);
+                  const entry = interpEntry(i);
+                  res.tAn = entry.t;
+                  res.yAn = entry.y;
                   res.tAnNote = 'Erstmaliges Erreichen des Bandes';
                   break;
                 }
@@ -1469,7 +1529,8 @@
         ctx.scale(dpr, dpr);
         ctx.clearRect(0, 0, width, height);
 
-        const { tArr, yArr, uArr, inArr, analysis } = lastSimResult;
+        const { tArr, yArr, uArr, inArr, unstable, analysis } = lastSimResult;
+        const A = state.sim.stepAmp;
         const isClosed = state.mode === 'closed_w' || state.mode === 'closed_z';
 
         const pad = { top: 24, right: 24, bottom: 42, left: 58 };
@@ -1613,7 +1674,7 @@
             ctx.setLineDash([]);
 
             // Schnittpunkt auf y(t) markieren
-            const yAtTan = analysis.tAn === 0 ? yArr[0] : analysis.tolTarget;
+            const yAtTan = analysis.yAn !== null ? analysis.yAn : (analysis.tAn === 0 ? yArr[0] : analysis.tolTarget);
             ctx.fillStyle = '#0d9488';
             ctx.beginPath();
             ctx.arc(xTan, toY(yAtTan), 4.5, 0, Math.PI * 2);
@@ -1661,11 +1722,12 @@
         }
 
         // 5. Stellgröße u(t) (optional im geschlossenen Regelkreis)
+        const maxDrawIdx = Math.max(1, Math.floor(animProgress * (tArr.length - 1)));
         if (isClosed && state.sim.showControlU && tArr.length > 1) {
           ctx.strokeStyle = '#9333ea';
           ctx.lineWidth = 1.6;
           ctx.beginPath();
-          for (let i = 0; i < tArr.length; i++) {
+          for (let i = 0; i <= maxDrawIdx; i++) {
             const px = toX(tArr[i]);
             const py = toY(uArr[i]);
             if (i === 0) ctx.moveTo(px, py);
@@ -1737,13 +1799,53 @@
           ctx.lineWidth = 2.6;
           ctx.lineJoin = 'round';
           ctx.beginPath();
-          for (let i = 0; i < tArr.length; i++) {
+          for (let i = 0; i <= maxDrawIdx; i++) {
             const px = toX(tArr[i]);
             const py = toY(yArr[i]);
             if (i === 0) ctx.moveTo(px, py);
             else ctx.lineTo(px, py);
           }
           ctx.stroke();
+
+          // Leuchtender Zeichenpunkt während der (Neu)start-Animation
+          if (animProgress < 1) {
+            const tipX = toX(tArr[maxDrawIdx]);
+            const tipY = toY(yArr[maxDrawIdx]);
+            ctx.fillStyle = '#2563eb';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(tipX, tipY, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        } else {
+          // Expliziter Hinweis, falls keine Kurve darstellbar ist (z. B. sofortige Divergenz)
+          ctx.fillStyle = 'rgba(255, 241, 242, 0.94)';
+          ctx.strokeStyle = '#fda4af';
+          ctx.lineWidth = 1.2;
+          const boxW = Math.min(plotW - 24, 380);
+          const boxH = 54;
+          const bx = pad.left + (plotW - boxW) / 2;
+          const by = pad.top + (plotH - boxH) / 2;
+          ctx.fillRect(bx, by, boxW, boxH);
+          ctx.strokeRect(bx, by, boxW, boxH);
+          ctx.fillStyle = '#9f1239';
+          ctx.font = '600 12px "Inter", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('Keine darstellbare Kurve (sofortige Instabilität / Singularität)', pad.left + plotW / 2, by + 20);
+          ctx.font = '400 11px "Inter", sans-serif';
+          ctx.fillText('Bitte Parameter anpassen und Simulation neu starten.', pad.left + plotW / 2, by + 38);
+        }
+
+        // Hinweis bei komplett flacher Nulllinie y(t) ≡ 0
+        if (tArr.length > 1 && analysis.yMinVal !== null && Math.abs(analysis.yMinVal) < 1e-12 && Math.abs(analysis.yMaxVal) < 1e-12 && !unstable) {
+          ctx.font = '600 11px "Inter", sans-serif';
+          ctx.fillStyle = '#1d4ed8';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.fillText('Hinweis: y(t) = 0 über gesamten Zeitraum (liegt auf Nulllinie)', pad.left + 10, pad.top + 8);
         }
 
         // 8. Interaktives Fadenkreuz bei Mausbewegung
@@ -1875,11 +1977,97 @@
       // =========================================================================
       // 10. STEUERUNGSFLUSS & EVENT-LISTENER
       // =========================================================================
-      function runAndRender() {
+      function updateStatusBar() {
+        const dot = document.getElementById('sim-status-dot');
+        const text = document.getElementById('sim-status-text');
+        const rangeText = document.getElementById('sim-range-text');
+        const btnTop = document.getElementById('btn-restart');
+        const btnSide = document.getElementById('btn-restart-sidebar');
+
+        const highlightDirty = (btn) => {
+          if (!btn) return;
+          if (isDirty) {
+            btn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+            btn.classList.add('bg-amber-600', 'hover:bg-amber-700', 'ring-2', 'ring-amber-300');
+          } else {
+            btn.classList.remove('bg-amber-600', 'hover:bg-amber-700', 'ring-2', 'ring-amber-300');
+            btn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+          }
+        };
+        highlightDirty(btnTop);
+        highlightDirty(btnSide);
+
+        if (isDirty) {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-500 inline-block animate-pulse';
+          text.textContent = 'Parameter geändert – bitte „(Neu) starten“ klicken';
+          return;
+        }
+
+        if (!lastSimResult) return;
+        const { tArr, unstable, analysis } = lastSimResult;
+
+        if (unstable) {
+          dot.className = 'w-2 h-2 rounded-full bg-rose-500 inline-block';
+          text.textContent = `Lauf #${runCount} • Abgebrochen (instabil, ${tArr.length} Punkte)`;
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block';
+          text.textContent = `Lauf #${runCount} • Berechnet (${tArr.length} Punkte)`;
+        }
+
+        if (analysis.yMinVal !== null && analysis.yMaxVal !== null) {
+          rangeText.textContent = `y(t) ∈ [${analysis.yMinVal.toFixed(3)} … ${analysis.yMaxVal.toFixed(3)}] | t ∈ [0 … ${state.sim.Tsim} s]`;
+        } else {
+          rangeText.textContent = 'y(t): keine gültigen Werte';
+        }
+      }
+
+      function handleParamChange() {
+        renderBlockDiagram();
+        if (autoUpdate) {
+          triggerSimulation({ animate: false });
+        } else {
+          isDirty = true;
+          updateStatusBar();
+        }
+      }
+
+      function triggerSimulation({ animate = false } = {}) {
+        if (animFrameId !== null) {
+          cancelAnimationFrame(animFrameId);
+          animFrameId = null;
+        }
+
+        isDirty = false;
+        runCount += 1;
+        hoverIndex = -1;
+        const tooltip = document.getElementById('canvas-tooltip');
+        if (tooltip) tooltip.classList.add('hidden');
+
         renderBlockDiagram();
         lastSimResult = simulate();
         updateDashboardAndWarnings();
-        drawChart();
+        updateStatusBar();
+
+        if (animate && lastSimResult.tArr.length > 1) {
+          const durationMs = 360;
+          const startTime = performance.now();
+          animProgress = 0;
+
+          const stepAnim = (now) => {
+            const elapsed = now - startTime;
+            animProgress = Math.min(1, elapsed / durationMs);
+            drawChart();
+            if (animProgress < 1) {
+              animFrameId = requestAnimationFrame(stepAnim);
+            } else {
+              animFrameId = null;
+            }
+          };
+          animFrameId = requestAnimationFrame(stepAnim);
+        } else {
+          animProgress = 1;
+          drawChart();
+        }
       }
 
       function initEvents() {
@@ -1888,7 +2076,7 @@
         modeSelect.addEventListener('change', () => {
           state.mode = modeSelect.value;
           updateModeVisibility();
-          runAndRender();
+          handleParamChange();
         });
 
         // Störangriffspunkt
@@ -1896,7 +2084,7 @@
           radio.addEventListener('change', (e) => {
             if (e.target.checked) {
               state.distPoint = e.target.value;
-              runAndRender();
+              handleParamChange();
             }
           });
         });
@@ -1908,7 +2096,7 @@
           state.mysteryRevealed = false;
           document.getElementById('reveal-confirm').classList.add('hidden');
           renderPlantParams();
-          runAndRender();
+          handleParamChange();
         });
 
         // Geheimnis-Strecke Matrikelnummer
@@ -1917,65 +2105,22 @@
           state.matrikel = matrikelInput.value.replace(/\D/g, '').slice(0, 6);
           matrikelInput.value = state.matrikel;
           updateMysteryUI();
-          runAndRender();
+          handleParamChange();
         });
 
-        // Geheimnis-Strecke Lösung aufdecken
-        document.getElementById('btn-reveal-ask').addEventListener('click', () => {
-          document.getElementById('reveal-confirm').classList.remove('hidden');
+        // (Neu) starten Buttons & Auto-Update Schalter
+        document.getElementById('btn-restart').addEventListener('click', () => {
+          triggerSimulation({ animate: true });
         });
-        document.getElementById('btn-reveal-no').addEventListener('click', () => {
-          document.getElementById('reveal-confirm').classList.add('hidden');
+        document.getElementById('btn-restart-sidebar').addEventListener('click', () => {
+          triggerSimulation({ animate: true });
         });
-        document.getElementById('btn-reveal-yes').addEventListener('click', () => {
-          state.mysteryRevealed = true;
-          document.getElementById('reveal-confirm').classList.add('hidden');
-          updateMysteryUI();
-        });
-
-        // Darstellungs-Checkboxen
-        document.getElementById('chk-steady').addEventListener('change', (e) => {
-          state.sim.showSteady = e.target.checked;
-          document.getElementById('legend-steady').classList.toggle('hidden', !e.target.checked);
-          drawChart();
-        });
-        document.getElementById('chk-tolerance').addEventListener('change', (e) => {
-          state.sim.showTolerance = e.target.checked;
-          document.getElementById('legend-tol').classList.toggle('hidden', !e.target.checked);
-          drawChart();
-        });
-        document.getElementById('chk-tangent').addEventListener('change', (e) => {
-          state.sim.showTangent = e.target.checked;
-          drawChart();
-        });
-        document.getElementById('chk-input').addEventListener('change', (e) => {
-          state.sim.showInput = e.target.checked;
-          document.getElementById('legend-in').classList.toggle('hidden', !e.target.checked);
-          drawChart();
-        });
-        document.getElementById('chk-control-u').addEventListener('change', (e) => {
-          state.sim.showControlU = e.target.checked;
-          updateModeVisibility();
-          drawChart();
-        });
-
-        // CSV-Export
-        document.getElementById('btn-csv').addEventListener('click', exportCsv);
-
-        // Theorie-Modal
-        const modal = document.getElementById('theory-modal');
-        document.getElementById('btn-theory').addEventListener('click', () => {
-          modal.classList.remove('hidden');
-          modal.classList.add('flex');
-        });
-        document.getElementById('btn-close-theory').addEventListener('click', () => {
-          modal.classList.add('hidden');
-          modal.classList.remove('flex');
-        });
-        modal.addEventListener('click', (e) => {
-          if (e.target === modal) {
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+        document.getElementById('chk-autoupdate').addEventListener('change', (e) => {
+          autoUpdate = e.target.checked;
+          if (autoUpdate && isDirty) {
+            triggerSimulation({ animate: true });
+          } else {
+            updateStatusBar();
           }
         });
 
@@ -1996,7 +2141,7 @@
           renderPlantParams();
           renderPidParams();
           renderSimParams();
-          runAndRender();
+          triggerSimulation({ animate: true });
         });
 
         // Interaktives Fadenkreuz auf dem Canvas
@@ -2074,7 +2219,7 @@
       renderPidParams();
       renderSimParams();
       initEvents();
-      runAndRender();
+      triggerSimulation({ animate: true });
     })();
   </script>
 </body>
