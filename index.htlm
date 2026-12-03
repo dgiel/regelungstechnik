@@ -1,1 +1,1576 @@
 
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grundlagen der Regelungstechnik – Interaktive Sprungantwort-Simulation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Feinschliff für Schieberegler und Scrollbars */
+    input[type="range"] {
+      accent-color: #2563eb;
+    }
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      height: 430px;
+    }
+    @media (max-width: 640px) {
+      .canvas-container {
+        height: 320px;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Kopfzeile -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <!-- Icon: Sprungantwort -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 19h18M4 19V5m0 14c3 0 4-12 8-12 3 0 3 4 8 4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+            Grundlagen der Regelungstechnik
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">
+            Interaktive Sprungantwort-Simulation im Zeitbereich
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-theory" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          Theorie &amp; Formeln
+        </button>
+        <button id="btn-reset" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Zurücksetzen
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hauptbereich: Zweispaltiges Layout -->
+  <main class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- LINKE SEITENLEISTE: Steuerung & Parameter -->
+    <aside class="lg:col-span-4 xl:col-span-3 space-y-4">
+
+      <!-- 1. Betriebsart / Schaltung -->
+      <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-2">
+          <span class="w-5 h-5 rounded-full bg-blue-100 text-blue-700 inline-flex items-center justify-center text-[11px]">1</span>
+          Betriebsart / Schaltung
+        </h2>
+        <select id="mode-select" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+          <option value="plant">Nur Strecke (Sprunganregung)</option>
+          <option value="pid">Nur PID-Regler (Sprunganregung)</option>
+          <option value="open">Offener Regelkreis (Regler + Strecke)</option>
+          <option value="closed_w">Geschlossener Regelkreis – Führungssprung w(t)</option>
+          <option value="closed_z">Geschlossener Regelkreis – Störsprung z(t)</option>
+        </select>
+
+        <!-- Störangriffspunkt (nur bei Störsprung sichtbar) -->
+        <div id="disturbance-point-box" class="mt-3 pt-3 border-t border-slate-100 hidden">
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Störangriffspunkt z(t)</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 p-2 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50 text-xs font-medium">
+              <input type="radio" name="distPoint" value="in" checked class="text-blue-600 focus:ring-blue-500" />
+              <span>Streckeneingang</span>
+            </label>
+            <label class="flex items-center gap-2 p-2 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50 text-xs font-medium">
+              <input type="radio" name="distPoint" value="out" class="text-blue-600 focus:ring-blue-500" />
+              <span>Streckenausgang</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Strecken-Auswahl -->
+      <section id="plant-section" class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-2">
+          <span class="w-5 h-5 rounded-full bg-blue-100 text-blue-700 inline-flex items-center justify-center text-[11px]">2</span>
+          Regelstrecke G<sub>S</sub>(s)
+        </h2>
+
+        <select id="plant-select" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 mb-3">
+          <option value="P">1. P-Glied (reine P-Charakteristik)</option>
+          <option value="I">2. I-Glied (reine I-Charakteristik)</option>
+          <option value="DT1">3. DT1-Glied (Differenzierer mit Verzögerung)</option>
+          <option value="PT1" selected>4. PT1-System (Verzögerung 1. Ordnung)</option>
+          <option value="PT1Tt">5. PT1Tt-System (PT1 mit Totzeit)</option>
+          <option value="PT2">6. PT2-System (Verzögerung 2. Ordnung)</option>
+          <option value="mystery">7. „Geheimnis“-Strecke (PT2 via Matrikelnummer)</option>
+        </select>
+
+        <!-- Dynamische Parameter der gewählten Strecke -->
+        <div id="plant-params" class="space-y-3"></div>
+
+        <!-- Geheimnis-Strecke Sonderbereich -->
+        <div id="mystery-box" class="hidden space-y-3 mt-2 p-3 rounded-lg bg-indigo-50/70 border border-indigo-200">
+          <div>
+            <label for="matrikel-input" class="block text-xs font-semibold text-indigo-900 mb-1">
+              6-stellige Matrikelnummer
+            </label>
+            <div class="flex gap-2">
+              <input id="matrikel-input" type="text" inputmode="numeric" maxlength="6" placeholder="z. B. 123456" value="123456"
+                class="w-full font-mono text-sm px-3 py-1.5 rounded-lg border border-indigo-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <p id="matrikel-status" class="text-[11px] text-indigo-700 mt-1">
+              Gültige Matrikelnummer: Deterministische PT2-Strecke aktiv.
+            </p>
+          </div>
+
+          <!-- Lösung anzeigen (unauffällig mit Inline-Bestätigung) -->
+          <div class="pt-2 border-t border-indigo-200/70">
+            <button id="btn-reveal-ask" type="button" class="text-[11px] text-indigo-700 hover:text-indigo-900 underline cursor-pointer">
+              Lösung zur Kontrolle anzeigen…
+            </button>
+            <div id="reveal-confirm" class="hidden mt-2 p-2 bg-white rounded border border-indigo-200 text-xs">
+              <p class="text-slate-700 mb-2">Verborgene PT2-Parameter wirklich aufdecken?</p>
+              <div class="flex gap-2">
+                <button id="btn-reveal-yes" type="button" class="px-2.5 py-1 bg-indigo-600 text-white rounded text-xs font-medium hover:bg-indigo-700 cursor-pointer">Ja, anzeigen</button>
+                <button id="btn-reveal-no" type="button" class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded text-xs font-medium hover:bg-slate-200 cursor-pointer">Abbrechen</button>
+              </div>
+            </div>
+            <div id="reveal-solution" class="hidden mt-2 p-2.5 bg-white rounded border border-indigo-300 font-mono text-xs text-slate-800 space-y-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. PID-Regler-Parameter -->
+      <section id="pid-section" class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 hidden">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+            <span class="w-5 h-5 rounded-full bg-blue-100 text-blue-700 inline-flex items-center justify-center text-[11px]">3</span>
+            PID-Regler G<sub>R</sub>(s)
+          </h2>
+          <span id="badge-i-off" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+            I-Anteil AUS bei T<sub>N</sub> = 0
+          </span>
+        </div>
+
+        <div id="pid-params" class="space-y-3"></div>
+        <p class="text-[11px] text-slate-500 mt-3 leading-relaxed">
+          Realer D-Anteil bei T<sub>V</sub> &gt; 0 mit Filterzeitkonstante T<sub>f</sub> = max(0,05·T<sub>V</sub>; 0,02 s) für numerische Stabilität.
+        </p>
+      </section>
+
+      <!-- 4. Anregung & Simulation -->
+      <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-2">
+          <span class="w-5 h-5 rounded-full bg-blue-100 text-blue-700 inline-flex items-center justify-center text-[11px]">4</span>
+          Anregung &amp; Darstellung
+        </h2>
+
+        <div id="sim-params" class="space-y-3 mb-4"></div>
+
+        <div class="space-y-2 pt-3 border-t border-slate-100 text-xs font-medium text-slate-700">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input id="chk-steady" type="checkbox" checked class="rounded text-blue-600 focus:ring-blue-500" />
+            <span>Beharrungswert y<sub>∞</sub> anzeigen</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input id="chk-tolerance" type="checkbox" checked class="rounded text-teal-600 focus:ring-teal-500" />
+            <span>Toleranzband &amp; Anregelzeit T<sub>an</sub> anzeigen</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input id="chk-tangent" type="checkbox" checked class="rounded text-blue-600 focus:ring-blue-500" />
+            <span>Wendetangente, T<sub>u</sub> &amp; T<sub>g</sub> anzeigen</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input id="chk-input" type="checkbox" checked class="rounded text-blue-600 focus:ring-blue-500" />
+            <span>Eingangssprung anzeigen</span>
+          </label>
+          <label id="lbl-show-u" class="flex items-center gap-2 cursor-pointer hidden">
+            <input id="chk-control-u" type="checkbox" class="rounded text-blue-600 focus:ring-blue-500" />
+            <span>Stellgröße u(t) im Diagramm anzeigen</span>
+          </label>
+        </div>
+
+        <button id="btn-csv" type="button" class="mt-4 w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Simulationsdaten als CSV exportieren
+        </button>
+      </section>
+    </aside>
+
+    <!-- RECHTER HAUPTBEREICH -->
+    <div class="lg:col-span-8 xl:col-span-9 space-y-5">
+
+      <!-- 1. Dynamisches Blockschaltbild -->
+      <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Wirkungsplan / Blockschaltbild</h2>
+          <span id="block-subtitle" class="text-xs font-mono text-slate-500"></span>
+        </div>
+        <div id="block-diagram-container" class="w-full overflow-x-auto flex justify-center py-1"></div>
+      </section>
+
+      <!-- Warnbanner (Instabilität / Einschwingzeit) -->
+      <div id="warning-banner" class="hidden rounded-xl border px-4 py-3 text-sm flex items-start gap-3">
+        <svg class="w-5 h-5 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+        <div id="warning-text"></div>
+      </div>
+
+      <!-- 2. Interaktives Zeitbereichs-Diagramm -->
+      <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Sprungantwort im Zeitbereich</h2>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-1 bg-blue-600 rounded"></span>Ausgang y(t)</span>
+            <span id="legend-in" class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 border-t-2 border-dashed border-slate-400"></span>Eingang</span>
+            <span id="legend-u" class="hidden inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-purple-500"></span>Stellgröße u(t)</span>
+            <span id="legend-steady" class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 border-t-2 border-dashed border-emerald-600"></span>Beharrung y<sub>∞</sub></span>
+            <span id="legend-tol" class="inline-flex items-center gap-1.5"><span class="w-3 h-2.5 bg-teal-500/20 border-y border-dashed border-teal-600 rounded-xs"></span>Toleranzband / T<sub>an</sub></span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-rose-500"></span>Wendetangente</span>
+          </div>
+        </div>
+
+        <div id="canvas-wrapper" class="canvas-container bg-white rounded-lg border border-slate-100 select-none">
+          <canvas id="sim-canvas" class="w-full h-full block cursor-crosshair"></canvas>
+          <!-- Fadenkreuz-Tooltip -->
+          <div id="canvas-tooltip" class="hidden pointer-events-none absolute top-2 right-2 bg-slate-900/90 text-white text-xs font-mono px-3 py-2 rounded-lg shadow-md space-y-0.5 z-10"></div>
+        </div>
+      </section>
+
+      <!-- 3. Kennwerte-Dashboard -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+        <!-- Beharrungswert -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+          <div class="text-xs font-semibold text-slate-500 mb-1">Beharrungswert y<sub>∞</sub></div>
+          <div id="kpi-yinf" class="text-lg font-bold font-mono text-slate-900">–</div>
+          <div id="kpi-yinf-sub" class="text-[11px] text-slate-500 mt-1"></div>
+        </div>
+
+        <!-- Bleibende Regelabweichung -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+          <div class="text-xs font-semibold text-slate-500 mb-1">Bleibende Regelabweichung e<sub>∞</sub></div>
+          <div id="kpi-einf" class="text-lg font-bold font-mono text-slate-900">–</div>
+          <div id="kpi-einf-sub" class="text-[11px] text-slate-500 mt-1"></div>
+        </div>
+
+        <!-- Anregelzeit T_an -->
+        <div class="bg-white rounded-xl border border-teal-200 shadow-sm p-4">
+          <div class="text-xs font-semibold text-teal-700 mb-1">Anregelzeit T<sub>an</sub></div>
+          <div id="kpi-tan" class="text-lg font-bold font-mono text-slate-900">–</div>
+          <div id="kpi-tan-sub" class="text-[11px] text-slate-500 mt-1"></div>
+        </div>
+
+        <!-- Wendepunkt -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+          <div class="text-xs font-semibold text-slate-500 mb-1">Wendepunkt (t<sub>W</sub>, y<sub>W</sub>)</div>
+          <div id="kpi-wp" class="text-lg font-bold font-mono text-slate-900">–</div>
+          <div id="kpi-wp-sub" class="text-[11px] text-slate-500 mt-1"></div>
+        </div>
+
+        <!-- Verzugszeit & Ausgleichszeit -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+          <div class="text-xs font-semibold text-slate-500 mb-1">Verzugszeit T<sub>u</sub> &amp; Ausgleichszeit T<sub>g</sub></div>
+          <div id="kpi-tutg" class="text-lg font-bold font-mono text-slate-900">–</div>
+          <div id="kpi-tutg-sub" class="text-[11px] text-slate-500 mt-1"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Fußzeile -->
+  <footer class="border-t border-slate-200 bg-white mt-8 py-4 text-center text-xs text-slate-500">
+    Grundlagen der Regelungstechnik &bull; Interaktive Zeitbereichssimulation (RK4) &bull; Bereit für GitHub Pages
+  </footer>
+
+  <!-- Theorie & Formeln Modal -->
+  <div id="theory-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Theorie &amp; Mathematische Grundlagen</h3>
+        <button id="btn-close-theory" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4 text-sm text-slate-700 leading-relaxed">
+        <div>
+          <h4 class="font-bold text-slate-900 mb-1">Übertragungsfunktionen der Strecken G<sub>S</sub>(s)</h4>
+          <ul class="list-disc pl-5 space-y-1 font-mono text-xs bg-slate-50 p-3 rounded-lg border border-slate-200">
+            <li>P-Glied: G(s) = K<sub>P</sub></li>
+            <li>I-Glied: G(s) = K<sub>I</sub> / s</li>
+            <li>DT1-Glied: G(s) = (K<sub>D</sub> · s) / (1 + T<sub>1</sub> · s)</li>
+            <li>PT1-System: G(s) = K<sub>S</sub> / (1 + T<sub>1</sub> · s)</li>
+            <li>PT1Tt-System: G(s) = K<sub>P</sub> · e<sup>−s·T<sub>t</sub></sup> / (1 + T<sub>1</sub> · s)</li>
+            <li>PT2-System: G(s) = K<sub>S</sub> · ω<sub>0</sub>² / (s² + 2·D·ω<sub>0</sub>·s + ω<sub>0</sub>²)</li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="font-bold text-slate-900 mb-1">PID-Regler G<sub>R</sub>(s)</h4>
+          <p class="font-mono text-xs bg-slate-50 p-3 rounded-lg border border-slate-200">
+            G<sub>R</sub>(s) = K<sub>R</sub> · ( 1 + 1/(T<sub>N</sub>·s) + (T<sub>V</sub>·s)/(1 + T<sub>f</sub>·s) )
+          </p>
+          <p class="mt-1.5 text-xs text-slate-600">
+            Sonderfall: Bei <strong>T<sub>N</sub> = 0</strong> wird der Integralanteil abgeschaltet (entspricht theoretisch T<sub>N</sub> → ∞). Bei T<sub>V</sub> = 0 ist der Differentialanteil aus.
+          </p>
+        </div>
+        <div>
+          <h4 class="font-bold text-slate-900 mb-1">Wendetangentenverfahren (T<sub>u</sub> und T<sub>g</sub>)</h4>
+          <p class="text-xs text-slate-600">
+            Besitzt die Sprungantwort einen Wendepunkt (t<sub>W</sub>, y<sub>W</sub>) mit Steigung m<sub>W</sub> = y'(t<sub>W</sub>) und strebt gegen einen endlichen Beharrungswert y<sub>∞</sub>, so schneidet die Wendetangente die Zeitachse (y = 0) bei der <strong>Verzugszeit T<sub>u</sub></strong> und die Horizontale y = y<sub>∞</sub> bei t = T<sub>u</sub> + T<sub>g</sub> (<strong>Ausgleichszeit T<sub>g</sub></strong>).
+          </p>
+        </div>
+        <div>
+          <h4 class="font-bold text-slate-900 mb-1">Bleibende Regelabweichung e<sub>∞</sub></h4>
+          <p class="text-xs text-slate-600">
+            Im geschlossenen Regelkreis gilt für einen Führungssprung der Höhe w<sub>0</sub>: <strong>e<sub>∞</sub> = w<sub>0</sub> − y<sub>∞</sub></strong>. Für einen Störsprung (mit w(t) = 0) gilt: <strong>e<sub>∞</sub> = 0 − y<sub>∞</sub> = −y<sub>∞</sub></strong>.
+          </p>
+        </div>
+        <div>
+          <h4 class="font-bold text-slate-900 mb-1">Anregelzeit T<sub>an</sub> (Toleranzband)</h4>
+          <p class="text-xs text-slate-600">
+            Die Anregelzeit <strong>T<sub>an</sub></strong> bezeichnet den Zeitpunkt, zu dem die Ausgangsgröße y(t) nach dem Sprung (t &gt; 0) erstmals in das definierte Toleranzband (Standard: ±5 %) eintritt. Im geschlossenen Regelkreis (Führungssprung) bezieht sich das Band auf den Sollwert w<sub>0</sub>, bei einzelnen Strecken bzw. im offenen Kreis auf den Beharrungswert y<sub>∞</sub>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Anwendungsskript -->
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. ZUSTAND & STANDARDPARAMETER
+      // =========================================================================
+      const defaultState = () => ({
+        mode: 'plant',          // 'plant' | 'pid' | 'open' | 'closed_w' | 'closed_z'
+        distPoint: 'in',        // 'in' | 'out'
+        plantType: 'PT1',       // 'P' | 'I' | 'DT1' | 'PT1' | 'PT1Tt' | 'PT2' | 'mystery'
+        plant: {
+          P:     { kp: 2.0 },
+          I:     { ki: 1.0 },
+          DT1:   { kd: 1.0, T1: 0.5 },
+          PT1:   { ks: 2.0, T1: 2.0 },
+          PT1Tt: { kp: 2.0, T1: 2.0, Tt: 1.5 },
+          PT2:   { ks: 2.0, D: 0.4, w0: 1.5 },
+        },
+        matrikel: '123456',
+        mysteryRevealed: false,
+        pid: {
+          kr: 1.0,
+          TN: 0.0,
+          TV: 0.0,
+        },
+        sim: {
+          stepAmp: 1.0,
+          Tsim: 20.0,
+          tolerancePct: 5.0,
+          showSteady: true,
+          showTolerance: true,
+          showTangent: true,
+          showInput: true,
+          showControlU: false,
+        },
+      });
+
+      let state = defaultState();
+      let lastSimResult = null;
+      let hoverIndex = -1;
+
+      // =========================================================================
+      // 2. DETERMINISTISCHER PRNG (MULBERRY32) FÜR GEHEIMNIS-STRECKE
+      // =========================================================================
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function getMysteryParams(matrikelStr) {
+        const clean = (matrikelStr || '').trim();
+        const isValid = /^\d{6}$/.test(clean);
+        const seed = isValid ? parseInt(clean, 10) : 123456;
+        const rng = mulberry32(seed ^ 0x9e3779b9);
+        const ks = +(0.8 + rng() * (3.5 - 0.8)).toFixed(2);
+        const D  = +(0.2 + rng() * (1.5 - 0.2)).toFixed(2);
+        const w0 = +(0.6 + rng() * (3.0 - 0.6)).toFixed(2);
+        return { ks, D, w0, isValid };
+      }
+
+      // =========================================================================
+      // 3. UI-HILFSFUNKTIONEN FÜR PARAMETER-SLIDER
+      // =========================================================================
+      function createParamControl({ id, labelHtml, unit, min, max, step, value, onChange }) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'space-y-1';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex items-center justify-between gap-2';
+
+        const label = document.createElement('label');
+        label.htmlFor = id + '-num';
+        label.className = 'text-xs font-medium text-slate-700';
+        label.innerHTML = labelHtml;
+
+        const inputWrap = document.createElement('div');
+        inputWrap.className = 'flex items-center gap-1';
+
+        const numInput = document.createElement('input');
+        numInput.type = 'number';
+        numInput.id = id + '-num';
+        numInput.min = min;
+        numInput.max = max;
+        numInput.step = step;
+        numInput.value = value;
+        numInput.className = 'w-20 px-2 py-1 text-right font-mono text-xs border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500';
+
+        inputWrap.appendChild(numInput);
+        if (unit) {
+          const unitSpan = document.createElement('span');
+          unitSpan.className = 'text-[11px] text-slate-500 w-7';
+          unitSpan.textContent = unit;
+          inputWrap.appendChild(unitSpan);
+        }
+
+        topRow.appendChild(label);
+        topRow.appendChild(inputWrap);
+
+        const rangeInput = document.createElement('input');
+        rangeInput.type = 'range';
+        rangeInput.min = min;
+        rangeInput.max = max;
+        rangeInput.step = step;
+        rangeInput.value = value;
+        rangeInput.className = 'w-full h-1.5 bg-slate-200 rounded-lg cursor-pointer';
+
+        rangeInput.addEventListener('input', () => {
+          const v = parseFloat(rangeInput.value);
+          numInput.value = v;
+          onChange(v);
+        });
+
+        numInput.addEventListener('input', () => {
+          const v = parseFloat(numInput.value);
+          if (!Number.isNaN(v)) {
+            const clamped = Math.min(max, Math.max(min, v));
+            rangeInput.value = clamped;
+            onChange(v);
+          }
+        });
+
+        wrapper.appendChild(topRow);
+        wrapper.appendChild(rangeInput);
+        return wrapper;
+      }
+
+      // =========================================================================
+      // 4. PARAMETER-PANELS RENDERN
+      // =========================================================================
+      function renderPlantParams() {
+        const container = document.getElementById('plant-params');
+        const mysteryBox = document.getElementById('mystery-box');
+        container.innerHTML = '';
+
+        const type = state.plantType;
+        if (type === 'mystery') {
+          mysteryBox.classList.remove('hidden');
+          updateMysteryUI();
+          return;
+        }
+        mysteryBox.classList.add('hidden');
+
+        const p = state.plant[type];
+        const specs = {
+          P: [
+            { key: 'kp', labelHtml: 'Proportionalbeiwert K<sub>P</sub>', unit: '', min: -5, max: 10, step: 0.1 },
+          ],
+          I: [
+            { key: 'ki', labelHtml: 'Integrierbeiwert K<sub>I</sub>', unit: '1/s', min: 0.1, max: 5, step: 0.1 },
+          ],
+          DT1: [
+            { key: 'kd', labelHtml: 'Differenzierbeiwert K<sub>D</sub>', unit: 's', min: 0.1, max: 10, step: 0.1 },
+            { key: 'T1', labelHtml: 'Zeitkonstante T<sub>1</sub>', unit: 's', min: 0.05, max: 5, step: 0.05 },
+          ],
+          PT1: [
+            { key: 'ks', labelHtml: 'Übertragungsbeiwert K<sub>S</sub>', unit: '', min: 0.1, max: 10, step: 0.1 },
+            { key: 'T1', labelHtml: 'Zeitkonstante T<sub>1</sub>', unit: 's', min: 0.1, max: 10, step: 0.1 },
+          ],
+          PT1Tt: [
+            { key: 'kp', labelHtml: 'Übertragungsbeiwert K<sub>P</sub>', unit: '', min: 0.1, max: 10, step: 0.1 },
+            { key: 'T1', labelHtml: 'Zeitkonstante T<sub>1</sub>', unit: 's', min: 0.1, max: 10, step: 0.1 },
+            { key: 'Tt', labelHtml: 'Totzeit T<sub>t</sub>', unit: 's', min: 0, max: 10, step: 0.1 },
+          ],
+          PT2: [
+            { key: 'ks', labelHtml: 'Übertragungsbeiwert K<sub>S</sub>', unit: '', min: 0.1, max: 10, step: 0.1 },
+            { key: 'D',  labelHtml: 'Dämpfungsgrad D', unit: '', min: 0.05, max: 3.0, step: 0.05 },
+            { key: 'w0', labelHtml: 'Eigenfrequenz ω<sub>0</sub>', unit: 'rad/s', min: 0.2, max: 10, step: 0.1 },
+          ],
+        };
+
+        (specs[type] || []).forEach((spec) => {
+          container.appendChild(
+            createParamControl({
+              id: `plant-${type}-${spec.key}`,
+              labelHtml: spec.labelHtml,
+              unit: spec.unit,
+              min: spec.min,
+              max: spec.max,
+              step: spec.step,
+              value: p[spec.key],
+              onChange: (val) => {
+                p[spec.key] = val;
+                runAndRender();
+              },
+            })
+          );
+        });
+      }
+
+      function renderPidParams() {
+        const container = document.getElementById('pid-params');
+        container.innerHTML = '';
+
+        const specs = [
+          { key: 'kr', labelHtml: 'Proportionalbeiwert K<sub>R</sub>', unit: '', min: 0, max: 20, step: 0.1 },
+          { key: 'TN', labelHtml: 'Nachstellzeit T<sub>N</sub>', unit: 's', min: 0, max: 20, step: 0.1 },
+          { key: 'TV', labelHtml: 'Vorhaltezeit T<sub>V</sub>', unit: 's', min: 0, max: 10, step: 0.1 },
+        ];
+
+        specs.forEach((spec) => {
+          container.appendChild(
+            createParamControl({
+              id: `pid-${spec.key}`,
+              labelHtml: spec.labelHtml,
+              unit: spec.unit,
+              min: spec.min,
+              max: spec.max,
+              step: spec.step,
+              value: state.pid[spec.key],
+              onChange: (val) => {
+                state.pid[spec.key] = Math.max(0, val);
+                updatePidBadge();
+                runAndRender();
+              },
+            })
+          );
+        });
+        updatePidBadge();
+      }
+
+      function updatePidBadge() {
+        const badge = document.getElementById('badge-i-off');
+        if (state.pid.TN === 0) {
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+
+      function renderSimParams() {
+        const container = document.getElementById('sim-params');
+        container.innerHTML = '';
+
+        container.appendChild(
+          createParamControl({
+            id: 'sim-amp',
+            labelHtml: 'Sprunghöhe (Skalierung)',
+            unit: '',
+            min: -5,
+            max: 10,
+            step: 0.1,
+            value: state.sim.stepAmp,
+            onChange: (val) => {
+              state.sim.stepAmp = val;
+              runAndRender();
+            },
+          })
+        );
+
+        container.appendChild(
+          createParamControl({
+            id: 'sim-tsim',
+            labelHtml: 'Simulationsdauer T<sub>sim</sub>',
+            unit: 's',
+            min: 5,
+            max: 100,
+            step: 1,
+            value: state.sim.Tsim,
+            onChange: (val) => {
+              state.sim.Tsim = Math.max(1, val);
+              runAndRender();
+            },
+          })
+        );
+
+        container.appendChild(
+          createParamControl({
+            id: 'sim-tol',
+            labelHtml: 'Toleranzband (± %)',
+            unit: '%',
+            min: 0.5,
+            max: 25,
+            step: 0.5,
+            value: state.sim.tolerancePct,
+            onChange: (val) => {
+              state.sim.tolerancePct = Math.max(0.1, Math.min(50, val));
+              runAndRender();
+            },
+          })
+        );
+      }
+
+      function updateMysteryUI() {
+        const statusEl = document.getElementById('matrikel-status');
+        const solEl = document.getElementById('reveal-solution');
+        const m = getMysteryParams(state.matrikel);
+        if (m.isValid) {
+          statusEl.textContent = `Matrikelnummer ${state.matrikel}: Deterministische PT2-Strecke aktiv.`;
+          statusEl.className = 'text-[11px] text-indigo-700 mt-1';
+        } else {
+          statusEl.textContent = 'Bitte genau 6 Ziffern eingeben (Standard-Seed aktiv).';
+          statusEl.className = 'text-[11px] text-amber-700 mt-1';
+        }
+        if (state.mysteryRevealed) {
+          solEl.classList.remove('hidden');
+          solEl.innerHTML = `
+            <div>K<sub>S</sub> = <strong>${m.ks.toFixed(2)}</strong></div>
+            <div>D  = <strong>${m.D.toFixed(2)}</strong></div>
+            <div>ω<sub>0</sub> = <strong>${m.w0.toFixed(2)} rad/s</strong></div>
+          `;
+        } else {
+          solEl.classList.add('hidden');
+        }
+      }
+
+      function updateModeVisibility() {
+        const mode = state.mode;
+        const plantSec = document.getElementById('plant-section');
+        const pidSec = document.getElementById('pid-section');
+        const distBox = document.getElementById('disturbance-point-box');
+        const lblShowU = document.getElementById('lbl-show-u');
+        const legendU = document.getElementById('legend-u');
+
+        plantSec.classList.toggle('hidden', mode === 'pid');
+        pidSec.classList.toggle('hidden', mode === 'plant');
+        distBox.classList.toggle('hidden', mode !== 'closed_z');
+
+        const isClosed = mode === 'closed_w' || mode === 'closed_z';
+        lblShowU.classList.toggle('hidden', !isClosed);
+        legendU.classList.toggle('hidden', !(isClosed && state.sim.showControlU));
+      }
+
+      // =========================================================================
+      // 7. KENNWERT-ANALYSE (BEHARRUNGSWERT, e_inf, T_an, WENDEPUNKT, Tu, Tg)
+      // =========================================================================
+      function analyzeResponse({ tArr, yArr, unstable, plant, pid, mode, A, Tsim }) {
+        const res = {
+          yInf: null,
+          yInfStatus: '',
+          eInf: null,
+          eInfApplicable: mode === 'closed_w' || mode === 'closed_z',
+          tolBand: null,  // { ref, low, high, label }
+          Tan: null,      // { t, y }
+          TanStatus: '',
+          wp: null,       // { t, y, m }
+          Tu: null,
+          Tg: null,
+          warning: null,  // { type: 'error'|'warn', text: string }
+        };
+
+        if (unstable || yArr.length < 10) {
+          res.yInfStatus = 'nicht vorhanden (instabil / divergent)';
+          res.TanStatus = 'nicht anwendbar (instabil)';
+          res.warning = {
+            type: 'error',
+            text: 'Der Regelkreis bzw. das System ist instabil oder divergiert sehr stark. Reduzieren Sie K_R oder passen Sie T_N / T_V an.',
+          };
+          return res;
+        }
+
+        if (Math.abs(A) < 1e-9) {
+          res.yInf = 0;
+          res.yInfStatus = 'Sprunghöhe = 0';
+          res.TanStatus = 'Sprunghöhe = 0';
+          if (res.eInfApplicable) res.eInf = 0;
+          return res;
+        }
+
+        // 1. Beharrungswert-Prüfung (numerisch aus den letzten 15 % der Simulation)
+        const n = yArr.length;
+        const tailStart = Math.floor(n * 0.85);
+        let tailMin = Infinity, tailMax = -Infinity;
+        for (let i = tailStart; i < n; i++) {
+          if (yArr[i] < tailMin) tailMin = yArr[i];
+          if (yArr[i] > tailMax) tailMax = yArr[i];
+        }
+        const tailSpan = tailMax - tailMin;
+        const yEnd = yArr[n - 1];
+        const yScale = Math.max(Math.abs(yEnd), Math.abs(A), 1e-3);
+
+        // Prüfe ob rein integrierend (offene Kette mit I-Anteil)
+        const isPurelyIntegrating =
+          (mode === 'plant' && plant.type === 'I') ||
+          (mode === 'pid' && pid.TN > 0 && pid.kr > 0) ||
+          (mode === 'open' && ((plant.type === 'I' && pid.kr > 0) || (pid.TN > 0 && pid.kr > 0 && plant.type !== 'DT1')));
+
+        // Prüfe auf anwachsende Schwingung
+        const midStart = Math.floor(n * 0.5);
+        let midSpan = 0;
+        {
+          let mn = Infinity, mx = -Infinity;
+          for (let i = midStart; i < tailStart; i++) {
+            if (yArr[i] < mn) mn = yArr[i];
+            if (yArr[i] > mx) mx = yArr[i];
+          }
+          midSpan = mx - mn;
+        }
+
+        if (isPurelyIntegrating) {
+          res.yInf = null;
+          res.yInfStatus = 'nicht vorhanden (integrierend)';
+        } else if (tailSpan > midSpan * 1.15 && tailSpan > 0.02 * yScale) {
+          res.yInf = null;
+          res.yInfStatus = 'nicht vorhanden (instabil / aufklingend)';
+          res.warning = {
+            type: 'error',
+            text: 'Die Ausgangsgröße zeigt eine aufklingende Schwingung (instabil). Es existiert kein Beharrungswert.',
+          };
+        } else if (tailSpan / yScale < 0.008) {
+          // Gut eingeschwungen
+          res.yInf = yEnd;
+          res.yInfStatus = 'stationär erreicht';
+        } else {
+          // Noch nicht vollständig eingeschwungen, aber vermutlich stabil (abklingend)
+          res.yInf = null;
+          res.yInfStatus = 'noch nicht eingeschwungen';
+          res.warning = {
+            type: 'warn',
+            text: `Die Simulationsdauer T_sim = ${Tsim} s reicht noch nicht zum vollständigen Einschwingen aus. Erhöhen Sie T_sim, um den Beharrungswert präzise zu erfassen.`,
+          };
+        }
+
+        // Analytische Verifikation für einfache Strecken (Nur Strecke), falls T_sim knapp
+        if (mode === 'plant' && res.yInf === null && !isPurelyIntegrating) {
+          if (plant.type === 'PT1') res.yInf = plant.ks * A;
+          else if (plant.type === 'PT1Tt') res.yInf = plant.kp * A;
+          else if (plant.type === 'PT2') res.yInf = plant.ks * A;
+          else if (plant.type === 'DT1') res.yInf = 0;
+          else if (plant.type === 'P') res.yInf = plant.kp * A;
+          if (res.yInf !== null) {
+            res.yInfStatus = 'analytisch (T_sim erhöhen)';
+          }
+        }
+
+        // 2. Bleibende Regelabweichung e_inf
+        if (res.eInfApplicable && res.yInf !== null) {
+          const target = mode === 'closed_w' ? A : 0;
+          res.eInf = target - res.yInf;
+        }
+
+        // 2b. Toleranzband & Anregelzeit T_an (erstmaliges Erreichen per linearer Interpolation)
+        const tolPct = state.sim.tolerancePct;
+        let ref = null;
+        let tolAbs = 0;
+        let refLabel = '';
+
+        if (mode === 'closed_w') {
+          ref = A;
+          tolAbs = Math.abs(A) * (tolPct / 100);
+          refLabel = `±${formatNum(tolPct, 1)} % um Sollwert w`;
+        } else if (mode === 'plant' || mode === 'open') {
+          if (res.yInf !== null && Math.abs(res.yInf) > 1e-6) {
+            ref = res.yInf;
+            tolAbs = Math.abs(res.yInf) * (tolPct / 100);
+            refLabel = `±${formatNum(tolPct, 1)} % um y∞`;
+          } else {
+            res.TanStatus = 'kein Beharrungswert y∞ ≠ 0';
+          }
+        } else if (mode === 'closed_z') {
+          ref = 0;
+          tolAbs = Math.abs(A) * (tolPct / 100);
+          refLabel = `±${formatNum(tolPct, 1)} % von z um 0`;
+        } else {
+          res.TanStatus = 'bei Einzelregler nicht anwendbar';
+        }
+
+        if (ref !== null && tolAbs > 0) {
+          const low = ref - tolAbs;
+          const high = ref + tolAbs;
+          res.tolBand = { ref, low, high, label: refLabel };
+
+          const inBand = (val) => val >= low && val <= high;
+
+          if (mode === 'closed_z') {
+            // Bei Störsprung: Erst suchen, ob y(t) das Band verlässt, dann Wiedereintritt bestimmen
+            let leftBand = !inBand(yArr[0]);
+            for (let i = 1; i < n; i++) {
+              const prev = yArr[i - 1];
+              const cur = yArr[i];
+              if (!leftBand) {
+                if (!inBand(cur)) leftBand = true;
+              } else if (inBand(cur)) {
+                const bound = prev > high ? high : low;
+                const frac = Math.abs(cur - prev) > 1e-12 ? (bound - prev) / (cur - prev) : 0;
+                const tCross = tArr[i - 1] + Math.max(0, Math.min(1, frac)) * (tArr[i] - tArr[i - 1]);
+                res.Tan = { t: tCross, y: bound };
+                res.TanStatus = `${refLabel} (Wiedereintritt)`;
+                break;
+              }
+            }
+            if (!res.Tan) {
+              res.TanStatus = leftBand ? `nicht erreicht (${refLabel})` : `stets im Band (${refLabel})`;
+            }
+          } else {
+            // Führungssprung / Strecke / Offener Kreis: Erstmaliger Eintritt in [low, high]
+            if (inBand(yArr[0])) {
+              res.Tan = { t: tArr[0], y: yArr[0] };
+              res.TanStatus = refLabel;
+            } else {
+              for (let i = 1; i < n; i++) {
+                const prev = yArr[i - 1];
+                const cur = yArr[i];
+                const entersDirectly = inBand(cur);
+                const crossesThrough = (prev < low && cur > high) || (prev > high && cur < low);
+
+                if (entersDirectly || crossesThrough) {
+                  const bound = prev < low ? low : high;
+                  const frac = Math.abs(cur - prev) > 1e-12 ? (bound - prev) / (cur - prev) : 0;
+                  const tCross = tArr[i - 1] + Math.max(0, Math.min(1, frac)) * (tArr[i] - tArr[i - 1]);
+                  res.Tan = { t: tCross, y: bound };
+                  res.TanStatus = refLabel;
+                  break;
+                }
+              }
+              if (!res.Tan) {
+                res.TanStatus = `nicht erreicht (${refLabel})`;
+              }
+            }
+          }
+        }
+
+        // 3. Wendepunkt, Verzugszeit Tu und Ausgleichszeit Tg
+        // Spezialfall: PT1Tt bei "Nur Strecke" mit Tt > 0
+        if (mode === 'plant' && plant.type === 'PT1Tt' && plant.Tt > 0 && plant.Tt < Tsim) {
+          const m = (plant.kp * A) / plant.T1;
+          res.wp = { t: plant.Tt, y: 0, m };
+          if (res.yInf !== null && Math.abs(m) > 1e-9) {
+            res.Tu = plant.Tt;
+            res.Tg = plant.T1;
+          }
+          return res;
+        }
+
+        // Allgemeiner numerischer Wendepunkt-Finder (erste ausgeprägte maximale Steigung nach Start)
+        // Keine Wendepunkte bei P, I, DT1, PT1 (Nur Strecke) oder Nur PID
+        const noInflectionSingle =
+          (mode === 'plant' && (plant.type === 'P' || plant.type === 'I' || plant.type === 'DT1' || plant.type === 'PT1')) ||
+          mode === 'pid';
+
+        if (!noInflectionSingle && n > 20) {
+          const dy = new Float64Array(n);
+          for (let i = 1; i < n - 1; i++) {
+            dy[i] = (yArr[i + 1] - yArr[i - 1]) / (tArr[i + 1] - tArr[i - 1]);
+          }
+          dy[0] = (yArr[1] - yArr[0]) / (tArr[1] - tArr[0]);
+          dy[n - 1] = (yArr[n - 1] - yArr[n - 2]) / (tArr[n - 1] - tArr[n - 2]);
+
+          // Suche das erste echte lokale Maximum von |dy| im Inneren (i >= 3)
+          let bestIdx = -1;
+          let maxAbsDy = 0;
+          for (let i = 3; i < n - 3; i++) {
+            const absCur = Math.abs(dy[i]);
+            if (absCur > maxAbsDy) maxAbsDy = absCur;
+          }
+
+          if (maxAbsDy > 1e-5) {
+            for (let i = 3; i < n - 3; i++) {
+              const absCur = Math.abs(dy[i]);
+              if (
+                absCur >= Math.abs(dy[i - 1]) &&
+                absCur >= Math.abs(dy[i + 1]) &&
+                absCur > Math.abs(dy[i - 2]) &&
+                absCur > Math.abs(dy[i + 2]) &&
+                absCur > 0.25 * maxAbsDy
+              ) {
+                bestIdx = i;
+                break;
+              }
+            }
+          }
+
+          if (bestIdx !== -1) {
+            const tW = tArr[bestIdx];
+            const yW = yArr[bestIdx];
+            const mW = dy[bestIdx];
+            res.wp = { t: tW, y: yW, m: mW };
+
+            // Tu und Tg nur berechnen, wenn Beharrungswert vorhanden und Vorzeichen konsistent
+            if (res.yInf !== null && Math.abs(res.yInf) > 1e-4 && Math.sign(mW) === Math.sign(res.yInf)) {
+              const Tu = tW - yW / mW;
+              const tEnd = tW + (res.yInf - yW) / mW;
+              const Tg = tEnd - Tu;
+              if (Tu >= -0.05 && Tg > 0 && Tu < Tsim && Tg < Tsim * 5) {
+                res.Tu = Math.max(0, Tu);
+                res.Tg = Tg;
+              }
+            }
+          }
+        }
+
+        return res;
+      }
+
+      // =========================================================================
+      // 8. CANVAS-DIAGRAMM ZEICHNEN (MIT RETINA-SKALIERUNG & FADENKREUZ)
+      // =========================================================================
+      function drawChart() {
+        const canvas = document.getElementById('sim-canvas');
+        const wrapper = document.getElementById('canvas-wrapper');
+        if (!canvas || !wrapper || !lastSimResult) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        const rect = wrapper.getBoundingClientRect();
+        const W = Math.max(300, rect.width);
+        const H = Math.max(240, rect.height);
+
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, W, H);
+
+        const { tArr, yArr, uArr, inArr, analysis } = lastSimResult;
+        const pad = { top: 24, right: 24, bottom: 42, left: 56 };
+        const plotW = W - pad.left - pad.right;
+        const plotH = H - pad.top - pad.bottom;
+
+        // Y-Bereich bestimmen
+        let yMin = 0, yMax = 0;
+        for (let i = 0; i < yArr.length; i++) {
+          if (yArr[i] < yMin) yMin = yArr[i];
+          if (yArr[i] > yMax) yMax = yArr[i];
+        }
+        if (state.sim.showInput) {
+          yMin = Math.min(yMin, state.sim.stepAmp, 0);
+          yMax = Math.max(yMax, state.sim.stepAmp, 0);
+        }
+        const isClosed = state.mode === 'closed_w' || state.mode === 'closed_z';
+        if (isClosed && state.sim.showControlU) {
+          for (let i = 0; i < uArr.length; i++) {
+            if (uArr[i] < yMin) yMin = uArr[i];
+            if (uArr[i] > yMax) yMax = uArr[i];
+          }
+        }
+        if (analysis.yInf !== null) {
+          yMin = Math.min(yMin, analysis.yInf);
+          yMax = Math.max(yMax, analysis.yInf);
+        }
+        if (state.sim.showTolerance && analysis.tolBand) {
+          yMin = Math.min(yMin, analysis.tolBand.low);
+          yMax = Math.max(yMax, analysis.tolBand.high);
+        }
+
+        if (Math.abs(yMax - yMin) < 1e-4) {
+          yMin -= 1;
+          yMax += 1;
+        } else {
+          const margin = (yMax - yMin) * 0.14;
+          yMin -= margin;
+          yMax += margin;
+        }
+
+        const tMax = state.sim.Tsim;
+        const xOf = (t) => pad.left + (t / tMax) * plotW;
+        const yOf = (y) => pad.top + ((yMax - y) / (yMax - yMin)) * plotH;
+
+        // 1. Gitterlinien
+        ctx.strokeStyle = '#f1f5f9';
+        ctx.lineWidth = 1;
+        const xTicks = 8;
+        const yTicks = 6;
+
+        ctx.font = '11px JetBrains Mono, monospace';
+        ctx.fillStyle = '#64748b';
+
+        for (let i = 0; i <= xTicks; i++) {
+          const tv = (tMax * i) / xTicks;
+          const px = xOf(tv);
+          ctx.beginPath();
+          ctx.moveTo(px, pad.top);
+          ctx.lineTo(px, pad.top + plotH);
+          ctx.stroke();
+
+          ctx.textAlign = 'center';
+          ctx.fillText(tv.toFixed(tv >= 10 ? 0 : 1), px, pad.top + plotH + 18);
+        }
+
+        for (let i = 0; i <= yTicks; i++) {
+          const yv = yMin + ((yMax - yMin) * i) / yTicks;
+          const py = yOf(yv);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, py);
+          ctx.lineTo(pad.left + plotW, py);
+          ctx.stroke();
+
+          ctx.textAlign = 'right';
+          ctx.fillText(formatNum(yv, 2), pad.left - 8, py + 4);
+        }
+
+        // Achsen-Beschriftungen
+        ctx.fillStyle = '#475569';
+        ctx.font = '12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Zeit t [s]', pad.left + plotW / 2, H - 6);
+
+        // Nulllinie (y = 0)
+        if (yMin <= 0 && yMax >= 0) {
+          const py0 = yOf(0);
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(pad.left, py0);
+          ctx.lineTo(pad.left + plotW, py0);
+          ctx.stroke();
+        }
+
+        // Rahmen
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(pad.left, pad.top, plotW, plotH);
+
+        // Clipping-Bereich für Kurven
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(pad.left, pad.top, plotW, plotH);
+        ctx.clip();
+
+        // 2. Eingangssprung (gestrichelt)
+        if (state.sim.showInput) {
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(xOf(0), yOf(0));
+          ctx.lineTo(xOf(0), yOf(state.sim.stepAmp));
+          ctx.lineTo(xOf(tMax), yOf(state.sim.stepAmp));
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // 3. Stellgröße u(t) im geschlossenen Kreis
+        if (isClosed && state.sim.showControlU) {
+          ctx.strokeStyle = '#a855f7';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          for (let i = 0; i < tArr.length; i++) {
+            const px = xOf(tArr[i]);
+            const py = yOf(uArr[i]);
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        }
+
+        // 3b. Toleranzband & Anregelzeit T_an
+        if (state.sim.showTolerance && analysis.tolBand) {
+          const pyHigh = yOf(analysis.tolBand.high);
+          const pyLow = yOf(analysis.tolBand.low);
+
+          // Schattiertes Band
+          ctx.fillStyle = 'rgba(20, 184, 166, 0.12)';
+          ctx.fillRect(pad.left, pyHigh, plotW, pyLow - pyHigh);
+
+          // Gestrichelte obere und untere Grenze
+          ctx.strokeStyle = 'rgba(13, 148, 136, 0.6)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, pyHigh);
+          ctx.lineTo(pad.left + plotW, pyHigh);
+          ctx.moveTo(pad.left, pyLow);
+          ctx.lineTo(pad.left + plotW, pyLow);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Vertikale Linie & Marker bei t = T_an
+          if (analysis.Tan) {
+            const xTan = xOf(analysis.Tan.t);
+            const yTan = yOf(analysis.Tan.y);
+
+            ctx.strokeStyle = '#0d9488';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath();
+            ctx.moveTo(xTan, pad.top);
+            ctx.lineTo(xTan, pad.top + plotH);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = '#0f766e';
+            ctx.font = '600 11px JetBrains Mono, monospace';
+            ctx.textAlign = xTan > pad.left + plotW - 60 ? 'right' : 'left';
+            const labelOffset = xTan > pad.left + plotW - 60 ? -6 : 6;
+            ctx.fillText(`Tan = ${formatNum(analysis.Tan.t, 2)} s`, xTan + labelOffset, pad.top + 14);
+          }
+        }
+
+        // 4. Beharrungswert y_inf
+        if (state.sim.showSteady && analysis.yInf !== null) {
+          const pyInf = yOf(analysis.yInf);
+          ctx.strokeStyle = '#059669';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, pyInf);
+          ctx.lineTo(pad.left + plotW, pyInf);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = '#059669';
+          ctx.font = '600 11px JetBrains Mono, monospace';
+          ctx.textAlign = 'right';
+          ctx.fillText(`y∞ = ${formatNum(analysis.yInf, 3)}`, pad.left + plotW - 6, pyInf - 6);
+        }
+
+        // 5. Bleibende Regelabweichung e_inf (im geschlossenen Kreis)
+        if (analysis.eInfApplicable && analysis.yInf !== null && Math.abs(analysis.eInf) > 1e-4) {
+          const target = state.mode === 'closed_w' ? state.sim.stepAmp : 0;
+          const pyTarget = yOf(target);
+          const pyInf = yOf(analysis.yInf);
+          const xBar = pad.left + plotW - 22;
+
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.12)';
+          ctx.fillRect(pad.left + plotW - 44, Math.min(pyTarget, pyInf), 44, Math.abs(pyTarget - pyInf));
+
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(xBar, pyTarget);
+          ctx.lineTo(xBar, pyInf);
+          ctx.stroke();
+
+          ctx.fillStyle = '#b45309';
+          ctx.font = '600 11px JetBrains Mono, monospace';
+          ctx.textAlign = 'right';
+          ctx.fillText(`e∞=${formatNum(analysis.eInf, 2)}`, xBar - 6, (pyTarget + pyInf) / 2 + 4);
+        }
+
+        // 6. Wendetangente, Tu und Tg
+        if (state.sim.showTangent && analysis.wp) {
+          const { t: tW, y: yW, m: mW } = analysis.wp;
+
+          if (analysis.Tu !== null && analysis.Tg !== null && analysis.yInf !== null) {
+            const xTu = xOf(analysis.Tu);
+            const xEnd = xOf(analysis.Tu + analysis.Tg);
+            const y0 = yOf(0);
+            const yInfPx = yOf(analysis.yInf);
+
+            // Tangente von (Tu, 0) bis (Tu+Tg, yInf)
+            ctx.strokeStyle = '#e11d48';
+            ctx.lineWidth = 1.75;
+            ctx.beginPath();
+            ctx.moveTo(xTu, y0);
+            ctx.lineTo(xEnd, yInfPx);
+            ctx.stroke();
+
+            // Vertikale Hilfslinien für Tu und Tu+Tg
+            ctx.strokeStyle = 'rgba(225, 29, 72, 0.45)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(xTu, y0);
+            ctx.lineTo(xTu, pad.top + plotH);
+            ctx.moveTo(xEnd, yInfPx);
+            ctx.lineTo(xEnd, pad.top + plotH);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Markierungen Tu und Tg am unteren Rand
+            const yMark = pad.top + plotH - 12;
+            ctx.fillStyle = '#be123c';
+            ctx.font = '600 11px JetBrains Mono, monospace';
+            ctx.textAlign = 'center';
+            if (xTu > pad.left + 12) {
+              ctx.fillText(`Tu`, (pad.left + xTu) / 2, yMark);
+            }
+            if (xEnd - xTu > 22) {
+              ctx.fillText(`Tg`, (xTu + xEnd) / 2, yMark);
+            }
+          }
+
+          // Wendepunkt-Kreis
+          ctx.fillStyle = '#e11d48';
+          ctx.beginPath();
+          ctx.arc(xOf(tW), yOf(yW), 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // 7. Hauptkurve y(t)
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 2.5;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (let i = 0; i < tArr.length; i++) {
+          const px = xOf(tArr[i]);
+          const py = yOf(yArr[i]);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // 7b. Punkt-Marker für T_an auf der Kurve
+        if (state.sim.showTolerance && analysis.Tan) {
+          ctx.fillStyle = '#0d9488';
+          ctx.beginPath();
+          ctx.arc(xOf(analysis.Tan.t), yOf(analysis.Tan.y), 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.75;
+          ctx.stroke();
+        }
+
+        // 8. Fadenkreuz (Crosshair)
+        if (hoverIndex >= 0 && hoverIndex < tArr.length) {
+          const hx = xOf(tArr[hoverIndex]);
+          const hy = yOf(yArr[hoverIndex]);
+
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(hx, pad.top);
+          ctx.lineTo(hx, pad.top + plotH);
+          ctx.moveTo(pad.left, hy);
+          ctx.lineTo(pad.left + plotW, hy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = '#2563eb';
+          ctx.beginPath();
+          ctx.arc(hx, hy, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 9. KENNWERTE-DASHBOARD & WARNBANNER AKTUALISIEREN
+      // =========================================================================
+      function formatNum(v, digits = 3) {
+        if (v === null || v === undefined || !Number.isFinite(v)) return '–';
+        if (Math.abs(v) < 1e-9) return '0';
+        return Number(v.toFixed(digits)).toString().replace('.', ',');
+      }
+
+      function updateKPIs() {
+        const a = lastSimResult.analysis;
+
+        // Warnbanner
+        const banner = document.getElementById('warning-banner');
+        const bannerText = document.getElementById('warning-text');
+        if (a.warning) {
+          banner.classList.remove('hidden', 'bg-rose-50', 'border-rose-200', 'text-rose-800', 'bg-amber-50', 'border-amber-200', 'text-amber-800');
+          if (a.warning.type === 'error') {
+            banner.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-800');
+          } else {
+            banner.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-800');
+          }
+          bannerText.textContent = a.warning.text;
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        // y_inf
+        document.getElementById('kpi-yinf').textContent = a.yInf !== null ? formatNum(a.yInf, 3) : 'nicht vorhanden';
+        document.getElementById('kpi-yinf-sub').textContent = a.yInfStatus;
+
+        // e_inf
+        if (!a.eInfApplicable) {
+          document.getElementById('kpi-einf').textContent = '–';
+          document.getElementById('kpi-einf-sub').textContent = 'nur im geschlossenen Kreis';
+        } else if (a.eInf !== null) {
+          document.getElementById('kpi-einf').textContent = formatNum(a.eInf, 3);
+          document.getElementById('kpi-einf-sub').textContent = state.mode === 'closed_w' ? 'w₀ − y∞' : '0 − y∞';
+        } else {
+          document.getElementById('kpi-einf').textContent = 'nicht bestimmbar';
+          document.getElementById('kpi-einf-sub').textContent = 'kein Beharrungswert';
+        }
+
+        // Anregelzeit T_an
+        if (a.Tan) {
+          document.getElementById('kpi-tan').textContent = `${formatNum(a.Tan.t, 3)} s`;
+          document.getElementById('kpi-tan-sub').textContent = a.TanStatus;
+        } else if (a.tolBand) {
+          document.getElementById('kpi-tan').textContent = 'nicht erreicht';
+          document.getElementById('kpi-tan-sub').textContent = a.TanStatus;
+        } else {
+          document.getElementById('kpi-tan').textContent = '–';
+          document.getElementById('kpi-tan-sub').textContent = a.TanStatus;
+        }
+
+        // Wendepunkt
+        if (a.wp) {
+          document.getElementById('kpi-wp').textContent = `(${formatNum(a.wp.t, 2)} s; ${formatNum(a.wp.y, 2)})`;
+          document.getElementById('kpi-wp-sub').textContent = `Steigung m = ${formatNum(a.wp.m, 2)} /s`;
+        } else {
+          document.getElementById('kpi-wp').textContent = 'nicht vorhanden';
+          document.getElementById('kpi-wp-sub').textContent = 'kein Wendepunkt im Verlauf';
+        }
+
+        // Tu & Tg
+        if (a.Tu !== null && a.Tg !== null) {
+          document.getElementById('kpi-tutg').textContent = `Tu=${formatNum(a.Tu, 2)} s, Tg=${formatNum(a.Tg, 2)} s`;
+          document.getElementById('kpi-tutg-sub').textContent = `Verhältnis Tg/Tu = ${a.Tu > 1e-4 ? formatNum(a.Tg / a.Tu, 2) : '∞'}`;
+        } else {
+          document.getElementById('kpi-tutg').textContent = 'nicht bestimmbar';
+          document.getElementById('kpi-tutg-sub').textContent = 'erfordert Wendepunkt & y∞';
+        }
+      }
+
+      // =========================================================================
+      // 10. HAUPT-UPDATE & EVENTS
+      // =========================================================================
+      function runAndRender() {
+        updateModeVisibility();
+        renderBlockDiagram();
+        lastSimResult = simulate();
+        updateKPIs();
+        drawChart();
+      }
+
+      // Fadenkreuz-Interaktion
+      function handlePointer(clientX) {
+        if (!lastSimResult) return;
+        const canvas = document.getElementById('sim-canvas');
+        const tooltip = document.getElementById('canvas-tooltip');
+        const rect = canvas.getBoundingClientRect();
+        const padLeft = 56, padRight = 24;
+        const plotW = rect.width - padLeft - padRight;
+        const relX = clientX - rect.left - padLeft;
+
+        if (relX < 0 || relX > plotW) {
+          hoverIndex = -1;
+          tooltip.classList.add('hidden');
+          drawChart();
+          return;
+        }
+
+        const tTarget = (relX / plotW) * state.sim.Tsim;
+        const { tArr, yArr, uArr, eArr } = lastSimResult;
+        // Binäre Suche
+        let lo = 0, hi = tArr.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (tArr[mid] < tTarget) lo = mid + 1;
+          else hi = mid;
+        }
+        hoverIndex = lo;
+        drawChart();
+
+        const isClosed = state.mode === 'closed_w' || state.mode === 'closed_z';
+        let html = `<div>t = ${formatNum(tArr[lo], 3)} s</div>`;
+        html += `<div class="text-blue-300">y(t) = ${formatNum(yArr[lo], 4)}</div>`;
+        if (isClosed) {
+          html += `<div class="text-amber-300">e(t) = ${formatNum(eArr[lo], 4)}</div>`;
+          html += `<div class="text-purple-300">u(t) = ${formatNum(uArr[lo], 4)}</div>`;
+        }
+        tooltip.innerHTML = html;
+        tooltip.classList.remove('hidden');
+      }
+
+      function initEvents() {
+        document.getElementById('mode-select').addEventListener('change', (e) => {
+          state.mode = e.target.value;
+          runAndRender();
+        });
+
+        document.querySelectorAll('input[name="distPoint"]').forEach((r) => {
+          r.addEventListener('change', (e) => {
+            state.distPoint = e.target.value;
+            runAndRender();
+          });
+        });
+
+        document.getElementById('plant-select').addEventListener('change', (e) => {
+          state.plantType = e.target.value;
+          renderPlantParams();
+          runAndRender();
+        });
+
+        document.getElementById('matrikel-input').addEventListener('input', (e) => {
+          state.matrikel = e.target.value.replace(/\D/g, '').slice(0, 6);
+          e.target.value = state.matrikel;
+          state.mysteryRevealed = false;
+          document.getElementById('reveal-confirm').classList.add('hidden');
+          updateMysteryUI();
+          runAndRender();
+        });
+
+        // Geheimnis-Lösung Inline-Bestätigung
+        document.getElementById('btn-reveal-ask').addEventListener('click', () => {
+          document.getElementById('reveal-confirm').classList.remove('hidden');
+        });
+        document.getElementById('btn-reveal-no').addEventListener('click', () => {
+          document.getElementById('reveal-confirm').classList.add('hidden');
+        });
+        document.getElementById('btn-reveal-yes').addEventListener('click', () => {
+          state.mysteryRevealed = true;
+          document.getElementById('reveal-confirm').classList.add('hidden');
+          updateMysteryUI();
+        });
+
+        // Checkboxen
+        document.getElementById('chk-steady').addEventListener('change', (e) => {
+          state.sim.showSteady = e.target.checked;
+          document.getElementById('legend-steady').classList.toggle('hidden', !e.target.checked);
+          drawChart();
+        });
+        document.getElementById('chk-tolerance').addEventListener('change', (e) => {
+          state.sim.showTolerance = e.target.checked;
+          document.getElementById('legend-tol').classList.toggle('hidden', !e.target.checked);
+          drawChart();
+        });
+        document.getElementById('chk-tangent').addEventListener('change', (e) => {
+          state.sim.showTangent = e.target.checked;
+          drawChart();
+        });
+        document.getElementById('chk-input').addEventListener('change', (e) => {
+          state.sim.showInput = e.target.checked;
+          document.getElementById('legend-in').classList.toggle('hidden', !e.target.checked);
+          drawChart();
+        });
+        document.getElementById('chk-control-u').addEventListener('change', (e) => {
+          state.sim.showControlU = e.target.checked;
+          updateModeVisibility();
+          drawChart();
+        });
+
+        // CSV Export
+        document.getElementById('btn-csv').addEventListener('click', () => {
+          if (!lastSimResult) return;
+          const { tArr, yArr, uArr, eArr, inArr } = lastSimResult;
+          const lines = ['t_s;eingang;y_t;e_t;u_t'];
+          for (let i = 0; i < tArr.length; i++) {
+            lines.push(`${tArr[i].toFixed(5)};${inArr[i].toFixed(5)};${yArr[i].toFixed(6)};${eArr[i].toFixed(6)};${uArr[i].toFixed(6)}`);
+          }
+          const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'sprungantwort.csv';
+          a.click();
+          URL.revokeObjectURL(url);
+        });
+
+        // Reset
+        document.getElementById('btn-reset').addEventListener('click', () => {
+          state = defaultState();
+          document.getElementById('mode-select').value = state.mode;
+          document.getElementById('plant-select').value = state.plantType;
+          document.getElementById('matrikel-input').value = state.matrikel;
+          document.getElementById('chk-steady').checked = state.sim.showSteady;
+          document.getElementById('chk-tolerance').checked = state.sim.showTolerance;
+          document.getElementById('chk-tangent').checked = state.sim.showTangent;
+          document.getElementById('chk-input').checked = state.sim.showInput;
+          document.getElementById('chk-control-u').checked = state.sim.showControlU;
+          document.getElementById('legend-steady').classList.remove('hidden');
+          document.getElementById('legend-tol').classList.remove('hidden');
+          document.getElementById('legend-in').classList.remove('hidden');
+          renderPlantParams();
+          renderPidParams();
+          renderSimParams();
+          runAndRender();
+        });
+
+        // Theorie-Modal
+        const modal = document.getElementById('theory-modal');
+        document.getElementById('btn-theory').addEventListener('click', () => {
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        });
+        document.getElementById('btn-close-theory').addEventListener('click', () => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        });
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+          }
+        });
+
+        // Canvas Mouse & Touch
+        const canvas = document.getElementById('sim-canvas');
+        canvas.addEventListener('mousemove', (e) => handlePointer(e.clientX));
+        canvas.addEventListener('mouseleave', () => {
+          hoverIndex = -1;
+          document.getElementById('canvas-tooltip').classList.add('hidden');
+          drawChart();
+        });
+        canvas.addEventListener('touchmove', (e) => {
+          if (e.touches.length > 0) handlePointer(e.touches[0].clientX);
+        }, { passive: true });
+        canvas.addEventListener('touchend', () => {
+          hoverIndex = -1;
+          document.getElementById('canvas-tooltip').classList.add('hidden');
+          drawChart();
+        });
+
+        window.addEventListener('resize', drawChart);
+      }
+
+      // Initialisierung
+      window.addEventListener('DOMContentLoaded', () => {
+        renderPlantParams();
+        renderPidParams();
+        renderSimParams();
+        initEvents();
+        runAndRender();
+      });
+    })();
+  </script>
+</body>
+</html>
